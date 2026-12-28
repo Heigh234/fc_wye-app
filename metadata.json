@@ -1,0 +1,6 @@
+{
+  "name": "Bodega FC + W&E",
+  "description": "Aplicación PWA para la gestión compartida de Bodega FC y La Mano de Dios - W&E con catálogos PDF, Mi Tienda, compras, consultas y documentos internos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
