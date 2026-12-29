@@ -35,6 +35,48 @@ function isCompressible(res: Response): boolean {
   return COMPRESSIBLE_CONTENT_TYPE.test(ctStr);
 }
 
+const PRODUCTION_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+/**
+ * Emite cabeceras HTTP de seguridad estándar.
+ * - `X-Content-Type-Options` y `Referrer-Policy` en todos los entornos.
+ * - `Strict-Transport-Security` solo cuando la solicitud llega por HTTPS.
+ * - `X-Frame-Options` y `Content-Security-Policy` solo en producción para no
+ *   interferir con el iframe de vista previa ni HMR en desarrollo.
+ */
+export function securityHeadersMiddleware(isProd: boolean) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+    if (req.secure || forwardedProto.includes('https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    if (isProd) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy', PRODUCTION_CSP);
+    }
+
+    next();
+  };
+}
+
 /**
  * Evita que proxies o navegadores compartidos almacenen datos autenticados de /api.
  */

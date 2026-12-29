@@ -18,8 +18,8 @@ import type {
 } from '../../../shared/types.ts';
 import {ApiError, apiRequest, apiRequestWithEtag} from '../../lib/api.ts';
 import {
-  buildCatalogSearchTexts,
   getCachedCatalog,
+  getOrBuildCatalogSearchTexts,
   markCatalogItemInShop,
   setCachedCatalog,
   type CatalogLoadInfo,
@@ -246,9 +246,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [load, setLoad] = useState<CatalogLoadInfo | null>(initialCache?.load ?? null);
   const [allItems, setAllItems] = useState<CatalogItem[]>(initialCache?.items ?? []);
   const [categories, setCategories] = useState<string[]>(initialCache?.categories ?? []);
-  const [searchTexts, setSearchTexts] = useState<Map<string, string>>(
-    () => initialCache?.searchTexts ?? new Map()
-  );
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -278,18 +275,16 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       if (!res.notModified) {
         const nextItems = res.data.items || [];
         const nextCategories = res.data.categories || [];
-        const nextSearchTexts = buildCatalogSearchTexts(nextItems);
         setCachedCatalog(distributorId, {
           etag: res.etag,
           load: res.data.load,
           categories: nextCategories,
           items: nextItems,
-          searchTexts: nextSearchTexts,
+          searchTexts: null,
         });
         setLoad(res.data.load);
         setCategories(nextCategories);
         setAllItems(nextItems);
-        setSearchTexts(nextSearchTexts);
       }
     } catch (err) {
       if (reqId !== reqIdRef.current) return;
@@ -316,18 +311,16 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         if (!res.notModified) {
           const nextItems = res.data.items || [];
           const nextCategories = res.data.categories || [];
-          const nextSearchTexts = buildCatalogSearchTexts(nextItems);
           setCachedCatalog(distributorId, {
             etag: res.etag,
             load: res.data.load,
             categories: nextCategories,
             items: nextItems,
-            searchTexts: nextSearchTexts,
+            searchTexts: null,
           });
           setLoad(res.data.load);
           setCategories(nextCategories);
           setAllItems(nextItems);
-          setSearchTexts(nextSearchTexts);
         }
         setError(null);
       })
@@ -347,20 +340,45 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     };
   }, [distributorId]);
 
+  // Construye el índice normalizado de búsqueda en tiempo ocioso tras pintar las primeras 60 tarjetas
+  useEffect(() => {
+    if (allItems.length === 0) return;
+
+    const runIndex = () => {
+      getOrBuildCatalogSearchTexts(distributorId, allItems);
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(runIndex, {timeout: 1200});
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = window.setTimeout(runIndex, 80);
+    return () => window.clearTimeout(timer);
+  }, [allItems, distributorId]);
+
   const filtered = useMemo(() => {
     const normQuery = normalizeForSearch(deferredQuery);
     const tokens = normQuery ? normQuery.split(' ').filter(Boolean) : [];
     if (tokens.length === 0 && !deferredCategory) return allItems;
+
+    const searchMap = tokens.length > 0 ? getOrBuildCatalogSearchTexts(distributorId, allItems) : null;
 
     return allItems.filter((item) => {
       if (item.distributorId === 'wye' && deferredCategory && item.category !== deferredCategory) {
         return false;
       }
       if (tokens.length === 0) return true;
-      const haystack = searchTexts.get(item.identityId) ?? '';
+      const haystack = searchMap?.get(item.identityId) ?? '';
       return tokens.every((t) => haystack.includes(t));
     });
-  }, [allItems, searchTexts, deferredQuery, deferredCategory]);
+  }, [allItems, distributorId, deferredQuery, deferredCategory]);
 
   const handleAddToShop = useCallback(
     async (identityId: string) => {

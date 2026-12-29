@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createServer as createViteServer} from 'vite';
 import {seedInitialCatalogsIfEmpty} from './server/catalogService.ts';
 import {getDb} from './server/db.ts';
-import {apiNoStoreMiddleware, gzipMiddleware} from './server/httpPerf.ts';
+import {apiNoStoreMiddleware, gzipMiddleware, securityHeadersMiddleware} from './server/httpPerf.ts';
 import {kickPdfWorker, recoverStalePdfJobs} from './server/pdfWorker.ts';
 import {createAuthRouter, ensureEnvOwnerIfConfigured} from './server/routes/authRoutes.ts';
 import {createBodegaRouter} from './server/routes/bodegaRoutes.ts';
@@ -24,6 +24,7 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', true);
   app.disable('x-powered-by');
+  app.use(securityHeadersMiddleware(isProd));
   app.use(gzipMiddleware);
   app.use(express.json({limit: '2mb'}));
   app.use('/api', apiNoStoreMiddleware);

@@ -21,9 +21,7 @@ import {
 import {AuthScreen} from './components/auth/AuthScreen.tsx';
 import {CatalogView} from './components/catalog/CatalogView.tsx';
 import type {ProductForPurchase} from './components/lists/AddPurchaseSheet.tsx';
-import {ListsView} from './components/lists/ListsView.tsx';
 import {DistributorSheet} from './components/shell/DistributorSheet.tsx';
-import {MyShopView} from './components/shop/MyShopView.tsx';
 import {OfflineBanner} from './components/ui/OfflineBanner.tsx';
 import {PWAInstallButton} from './components/ui/PWAInstallButton.tsx';
 import {Toast, type ToastMessage} from './components/ui/Toast.tsx';
@@ -45,6 +43,12 @@ const ListDetailView = lazy(() =>
 );
 const HistoryView = lazy(() =>
   import('./components/pdf/HistoryView.tsx').then((m) => ({default: m.HistoryView}))
+);
+const ListsView = lazy(() =>
+  import('./components/lists/ListsView.tsx').then((m) => ({default: m.ListsView}))
+);
+const MyShopView = lazy(() =>
+  import('./components/shop/MyShopView.tsx').then((m) => ({default: m.MyShopView}))
 );
 const UploadPdfModal = lazy(() =>
   import('./components/pdf/UploadPdfModal.tsx').then((m) => ({default: m.UploadPdfModal}))
@@ -300,14 +304,16 @@ export default function App() {
 
     if (activeTab === 'shop') {
       return (
-        <MyShopView
-          key={distributorId}
-          distributorId={distributorId}
-          refreshRef={shopRefreshRef}
-          onGoToCatalog={() => handleOpenTab('catalog')}
-          onAddToList={(p) => setPurchaseTarget(p)}
-          onNotify={notify}
-        />
+        <Suspense fallback={<ViewLoadingFallback />}>
+          <MyShopView
+            key={distributorId}
+            distributorId={distributorId}
+            refreshRef={shopRefreshRef}
+            onGoToCatalog={() => handleOpenTab('catalog')}
+            onAddToList={(p) => setPurchaseTarget(p)}
+            onNotify={notify}
+          />
+        </Suspense>
       );
     }
     if (activeTab === 'lists') {
@@ -333,13 +339,15 @@ export default function App() {
         );
       }
       return (
-        <ListsView
-          key={`${distributorId}:${refreshTick}`}
-          distributorId={distributorId}
-          isOwner={user.isOwner}
-          onSelectList={(id) => setActiveListId(id)}
-          onNotify={notify}
-        />
+        <Suspense fallback={<ViewLoadingFallback />}>
+          <ListsView
+            key={`${distributorId}:${refreshTick}`}
+            distributorId={distributorId}
+            isOwner={user.isOwner}
+            onSelectList={(id) => setActiveListId(id)}
+            onNotify={notify}
+          />
+        </Suspense>
       );
     }
 
@@ -376,14 +384,13 @@ export default function App() {
           onClick={() => setShowDistSheet(true)}
           disabled={uploadBusy}
           className="min-h-[44px] px-2.5 -ml-1 rounded-xl hover:bg-white/10 transition-colors flex items-center gap-1.5 min-w-0 disabled:opacity-70 text-left"
-          aria-label={`${distributorId === 'wye' ? 'La Mano de Dios W&E' : activeInfo.name} — cambiar de distribuidora`}
         >
           {distributorId === 'wye' ? (
             <span className="flex flex-col leading-none min-w-0">
               <span className="text-[13px] sm:text-sm font-bold leading-tight whitespace-nowrap">
-                La Mano de Dios
+                La Mano de Dios{' '}
               </span>
-              <span className="text-[10.5px] sm:text-[11px] font-semibold leading-tight opacity-85 whitespace-nowrap">
+              <span className="text-[10.5px] sm:text-[11px] font-semibold leading-tight opacity-90 whitespace-nowrap">
                 W&amp;E
               </span>
             </span>
@@ -392,7 +399,8 @@ export default function App() {
               {activeInfo.name}
             </span>
           )}
-          <ChevronDown className="w-4 h-4 shrink-0 opacity-90" />
+          <span className="sr-only"> — cambiar de distribuidora</span>
+          <ChevronDown className="w-4 h-4 shrink-0 opacity-90" aria-hidden="true" />
         </button>
 
         {/* Navegación horizontal solo en escritorio */}
@@ -411,7 +419,9 @@ export default function App() {
                 type="button"
                 onClick={() => handleOpenTab(t.id)}
                 className={`min-h-[40px] px-4 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  active
+                    ? 'bg-white text-[var(--primary)] shadow-sm'
+                    : 'text-white/95 hover:bg-white/15 hover:text-white'
                 }`}
               >
                 {t.label}

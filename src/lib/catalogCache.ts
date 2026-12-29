@@ -17,7 +17,7 @@ export interface CatalogMemoryEntry {
   load: CatalogLoadInfo | null;
   categories: string[];
   items: CatalogItem[];
-  searchTexts: Map<string, string>;
+  searchTexts: Map<string, string> | null;
 }
 
 const catalogCache = new Map<DistributorId, CatalogMemoryEntry>();
@@ -40,6 +40,31 @@ export function getCachedCatalog(distributorId: DistributorId): CatalogMemoryEnt
 
 export function setCachedCatalog(distributorId: DistributorId, entry: CatalogMemoryEntry): void {
   catalogCache.set(distributorId, entry);
+}
+
+export function setCachedCatalogSearchTexts(
+  distributorId: DistributorId,
+  items: CatalogItem[],
+  searchTexts: Map<string, string>
+): void {
+  const existing = catalogCache.get(distributorId);
+  if (!existing || existing.items !== items) return;
+  catalogCache.set(distributorId, {...existing, searchTexts});
+}
+
+export function getOrBuildCatalogSearchTexts(
+  distributorId: DistributorId,
+  items: CatalogItem[]
+): Map<string, string> {
+  const existing = catalogCache.get(distributorId);
+  if (existing && existing.items === items && existing.searchTexts) {
+    return existing.searchTexts;
+  }
+  const built = buildCatalogSearchTexts(items);
+  if (existing && existing.items === items) {
+    catalogCache.set(distributorId, {...existing, searchTexts: built});
+  }
+  return built;
 }
 
 export function markCatalogItemInShop(distributorId: DistributorId, identityId: string): void {
